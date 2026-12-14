@@ -9,7 +9,9 @@ the FastAPI server and the Gradio dashboard start normally, and any attempt to
 run an analysis raises a clear error instead of an ImportError.
 """
 
-_MESSAGE = (
+ALGORITHMS_AVAILABLE = False
+
+UNAVAILABLE_MESSAGE = _MESSAGE = (
     "The PASSomni analysis algorithms are not included in the public source "
     "code. Download the PASSomni desktop build for Windows or macOS from "
     "https://github.com/SydneyBioX/PASSomni/releases to analyse data."
@@ -33,4 +35,4 @@ class _UnavailableBatch:
 
 batch = _UnavailableBatch()
 
-__all__ = ["run_sensor_algorithm", "batch", "AlgorithmsUnavailable"]
+__all__ = ["run_sensor_algorithm", "batch", "AlgorithmsUnavailable", "ALGORITHMS_AVAILABLE", "UNAVAILABLE_MESSAGE"]

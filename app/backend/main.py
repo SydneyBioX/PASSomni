@@ -26,6 +26,12 @@ if PROJECT_ROOT not in sys.path:
 from backend.algorithms import run_sensor_algorithm, batch
 from backend.algorithms.common import AlgorithmConfig, AlgorithmContext, sensor_key
 
+# The public source ships a placeholder algorithms package; the desktop builds
+# include the real one, which does not define these names.
+import backend.algorithms as _algorithms
+ALGORITHMS_AVAILABLE = getattr(_algorithms, "ALGORITHMS_AVAILABLE", True)
+ALGORITHMS_UNAVAILABLE_MESSAGE = getattr(_algorithms, "UNAVAILABLE_MESSAGE", "")
+
 # CUDA_VISIBLE_DEVICES=0 python desktop_app.py
 
 app = FastAPI()
@@ -254,6 +260,8 @@ def stop_run(request_id: str):
 
 @app.post("/run-inference")
 async def run_inference(request: ProcessRequest):
+    if not ALGORITHMS_AVAILABLE:
+        raise HTTPException(status_code=503, detail=ALGORITHMS_UNAVAILABLE_MESSAGE)
     validate_input_dir(request.data_dir, request.run_dir)
     validate_algorithm_dependencies()
     try:
