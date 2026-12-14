@@ -8,7 +8,7 @@
 
 ## Get PASSomni
 
-Download the desktop application for Windows or macOS from the [Releases page](https://github.com/SydneyBioX/PASSomni/releases). See [`app/README.md`](app/README.md) for how to use it and what it produces.
+Download the desktop application for Windows or macOS (Apple Silicon) from the [Releases page](https://github.com/SydneyBioX/PASSomni/releases). See [`app/README.md`](app/README.md) for how to use it and what it produces.
 
 ## Repository contents
 
