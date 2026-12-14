@@ -18,4 +18,4 @@ sha256sum params/models/upstream/upstream.ckpt          # Linux
 shasum -a 256 params/models/upstream/upstream.ckpt      # macOS
 ```
 
-The weights are released under the same non-commercial terms as the software (see `LICENSE`).
+The weights are released under the same non-commercial terms as the software (see `../../../LICENSE`).

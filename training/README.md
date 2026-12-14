@@ -16,7 +16,7 @@ PASSomni classifies 10-second windows of raw wrist or thigh accelerometer data i
 
 Model architecture and training settings are listed in Supplementary Table S1 of the paper.
 
-## Repository layout
+## Folder layout
 
 ```
 code/
@@ -46,7 +46,7 @@ Python 3.11 or later is recommended. [actipy](https://github.com/OxWearables/act
 
 ```bash
 git clone https://github.com/SydneyBioX/PASSomni.git
-cd PASSomni
+cd PASSomni/training
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -116,12 +116,12 @@ Full confusion matrices are in `report/DASH0047.html`.
 
 ## Citation
 
-If you use this code or the models, please cite the PASSomni paper (see [`CITATION.cff`](CITATION.cff)). Please also cite CAPTURE-24 (Chan et al., *Sci Data* 2024) and MonoSelfPAB (Logacjov & Bach, *Eng Appl Artif Intell* 2024).
+If you use this code or the models, please cite the PASSomni paper (see [`CITATION.cff`](../CITATION.cff)). Please also cite CAPTURE-24 (Chan et al., *Sci Data* 2024) and MonoSelfPAB (Logacjov & Bach, *Eng Appl Artif Intell* 2024).
 
 ## Licence
 
-- Software: [PolyForm Noncommercial 1.0.0](LICENSE)
-- Documentation, results and example data: [CC BY-NC 4.0](LICENSE-docs)
+- Software: [PolyForm Noncommercial 1.0.0](../LICENSE)
+- Documentation, results and example data: [CC BY-NC 4.0](../LICENSE-docs)
 
 The software and models are free for academic, public-sector and other non-commercial use. Commercial use requires a separate licence; please contact the corresponding authors.
 

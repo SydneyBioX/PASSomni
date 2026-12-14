@@ -12,8 +12,8 @@ venv/
 *.pth
 
 # Data (not distributed; see data/README.md)
-data/*
-!data/README.md
+training/data/*
+!training/data/README.md
 
 # Experiment logs
 wandb/
@@ -21,8 +21,8 @@ lightning_logs/
 *.log
 
 # Quarto
-report/.quarto/
-report/*_files/
+training/report/.quarto/
+training/report/*_files/
 
 # OS / editors
 .DS_Store
