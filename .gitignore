@@ -41,3 +41,10 @@ app/**/middle/
 build/
 dist/
 *.spec
+
+# Desktop app: downloaded models and runtime folders
+app/backend/params/models/
+app/backend/runs/
+app/backend/middle/
+app/backend/outputs/
+app/frontend/PASSomni_outputs/

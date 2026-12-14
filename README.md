@@ -8,16 +8,16 @@
 
 ## Get PASSomni
 
-Download the desktop application for Windows or macOS (Apple Silicon) from the [Releases page](https://github.com/SydneyBioX/PASSomni/releases). See [`app/README.md`](app/README.md) for how to use it and what it produces.
+This repository contains the **open edition** of PASSomni: the complete desktop application, with wrist and thigh activity recognition, energy expenditure, wrist step count and thigh cadence, free for non-commercial use. See [`app/README.md`](app/README.md) to install and run it.
+
+A **full edition**, which adds a thigh sleep model, is available to research collaborators under a licence agreement; please contact the corresponding authors.
 
 ## Repository contents
 
 | Folder | Contents |
 |---|---|
-| [`app/`](app) | Source for the desktop application's interface: local FastAPI server, Gradio dashboard and file readers. The analysis algorithms are distributed only in the desktop builds. |
-| [`training/`](training) | Code, configurations, normalisation parameters and cross-validation results for pretraining and fine-tuning the activity-recognition models. |
-
-The trained activity-recognition checkpoints are attached to the GitHub Releases; see [`training/params/models/README.md`](training/params/models/README.md).
+| [`app/`](app) | The PASSomni desktop application (open edition): local FastAPI server, Gradio dashboard, preprocessing and analysis pipeline. Model files are downloaded from the GitHub Release with `app/download_models.py`. |
+| [`training/`](training) | Code, configurations, normalisation parameters and cross-validation results for pretraining and fine-tuning the activity-recognition models. Training checkpoints are attached to the GitHub Release; see [`training/params/models/README.md`](training/params/models/README.md). |
 
 ## Citation
 
@@ -27,7 +27,7 @@ If you use PASSomni, please cite the paper above (see [`CITATION.cff`](CITATION.
 
 - Software: [PolyForm Noncommercial 1.0.0](LICENSE)
 - Documentation, results and example data: [CC BY-NC 4.0](LICENSE-docs)
-- Bundled third-party code keeps its own licence (see `app/backend/algorithms/gt3x_java/LICENSE.md`).
+- Bundled third-party code keeps its own licence: the wrist step-count code and model and the `.gt3x` decoder are covered by the University of Oxford Academic Use Licence (see `app/README.md`).
 
 PASSomni is free for academic, public-sector and other non-commercial use. Commercial use requires a separate licence; please contact the corresponding authors.
 

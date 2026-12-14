@@ -1,13 +1,30 @@
-# Packages needed to run the public interface (desktop launcher, FastAPI
-# server and Gradio dashboard) from source. The analysis algorithms are only
-# included in the desktop builds; see README.md.
+# App runtime
 fastapi==0.140.13
 gradio==6.20.0
+hmmlearn==0.3.3
 pydantic==2.13.4
 requests==2.34.2
 uvicorn==0.51.0
+
+# Data processing and model inference
+actipy==3.8.0
+einops==0.8.2
+imbalanced-learn==0.14.2
+joblib==1.5.3
+transforms3d==0.4.2
+lightning_fabric==2.6.5
+matplotlib==3.11.1
+numba==0.66.0
 numpy==2.4.6
 pandas==3.0.5
+pytorch_lightning==2.6.5
+PyYAML==6.0.3
+scipy==1.18.0
+scikit-learn==1.9.0
+torch==2.13.0
+torchvision==0.28.0
+torchmetrics==1.9.0
+tqdm==4.70.0
 
-# Optional: the GT3X reader in backend/algorithms/gt3x_reader.py
-actipy==3.8.0
+# Desktop packaging
+pyinstaller>=6.0

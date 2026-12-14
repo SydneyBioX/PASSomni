@@ -1,0 +1,115 @@
+middle_dir: middle
+output_dir: outputs
+window_seconds: 10
+activity_batch_size: 2
+stft_batch_size: 32
+
+csv:
+  # auto detects integer-valued XYZ, including integers stored as floats or with NaNs.
+  # numeric allows any numeric XYZ; integer rejects fractional acceleration values.
+  # Use numeric or scale: 1 when a g-valued CSV happens to contain only whole numbers.
+  input_type: auto
+  # Null follows the supplied converter: max > 255 selects 10-bit, else 8-bit.
+  # Set 8 or 10 to override this heuristic when the export format is known.
+  bit_depth: null
+  # Null selects +/-2, +/-4 or +/-8 g using still 10-second windows near 1 g.
+  # If no usable still window exists, auto range falls back to +/-2 g.
+  # Set 2, 4 or 8 to force the positive full-scale magnitude.
+  range_g: null
+  # Null estimates Hz from timestamps, falling back to 20 Hz for coarse PAL time.
+  # Files without timestamps use the caller's input sampling rate.
+  sample_rate: null
+  # Auto recognizes modern Excel serial dates and preserves Unix/text timestamps.
+  # Force excel or unix for numeric dates that could represent either convention.
+  time_format: auto
+  # Null derives counts/g for integer input and leaves numeric g input unchanged.
+  # At +/-8 g: 8-bit uses (raw - 127.5) / 16; 10-bit uses (raw - 511.5) / 64.
+  # An explicit scale bypasses inference: g=1, mg=1000, m/s^2=9.80665.
+  scale: null
+  # Null uses (2**bits - 1) / 2 for derived integer conversion, else zero.
+  # Explicit scale/offset also support signed or device-specific raw encodings.
+  # A custom integer offset requires an explicit range_g or scale.
+  # Conversion occurs once before ActiPy: acceleration_g = (raw - offset) / scale.
+  offset: null
+  # Optional case-insensitive filename globs for mixed CSV/CSV.GZ batches.
+  # Exactly one style may match a file; omitted settings inherit the defaults.
+  styles: []
+  # styles:
+  #   - pattern: "raw10_*.csv*"
+  #     input_type: integer
+  #     bit_depth: 10
+  #     range_g: 8
+  #     sample_rate: 20
+  #   - pattern: "numeric_g_*.csv*"
+  #     input_type: numeric
+  #     scale: 1
+
+preprocessing:
+  actipy_resample_rate: 50
+  lowpass_hz: 20
+  calibrate_gravity: true
+  detect_nonwear: true
+  nonwear_patience: 90m
+  nonwear_window: 10s
+  nonwear_stdtol: 0.015
+
+stft:
+  sample_rate: 50
+  n_fft: 50
+  hop_length: 25
+
+intensity:
+  unit: "kJ·kg⁻¹·min⁻¹"
+  clamp_nonnegative: true
+  taper:
+    start_hz: 18
+    end_hz: 24
+
+activity_aliases:
+  bicycling: cycling
+  cycle: cycling
+  sleep: sleeping
+  sleeping: sleeping
+  stair_walking: stair_walking
+  stairs: stair_walking
+
+sensors:
+  wrist:
+    activity:
+      checkpoint: params/models/Wrist/Capture24_Wrist_inference.ckpt
+      normalization: params/normalize/Capture24
+      labels: [sit-stand, sleep, vehicle, walking, bicycling, mixed]
+      sit_stand: sit-stand
+      segment_windows: 10
+      taper: false
+    sydney:
+      checkpoint: params/models/Wrist/Sydney_Wrist_inference.ckpt
+      upstream_args_checkpoint: params/models/Wrist/Capture24_Wrist_inference.ckpt
+      normalization: params/normalize/Sydney/Wrist Left Labelled
+      labels: [sitting, standing, walking, stair walking, running, cycling, other]
+      extra_output: {name: inconsistency, replace: other}
+      sitting: sitting
+      standing: standing
+      segment_windows: 10
+      taper: false
+    intensity:
+      directory: params/models/Intensity/Wrist
+      normalization: params/normalize/Intensity/Wrist
+
+  thigh:
+    # Open edition: no first-stage (sleep) model for thigh data. The full
+    # edition adds a thigh sleep model here; it is not publicly distributed.
+    activity: null
+    sydney:
+      checkpoint: params/models/Thigh/Sydney_Thigh_inference.ckpt
+      upstream_args_checkpoint: params/models/Wrist/Sydney_Wrist_inference.ckpt
+      normalization: params/normalize/Sydney/Thigh Labelled
+      labels: [sitting, standing, walking, stair walking, running, cycling, other]
+      extra_output: {name: inconsistency, replace: other}
+      sitting: sitting
+      standing: standing
+      segment_windows: 10
+      taper: false
+    intensity:
+      directory: params/models/Intensity/Thigh
+      normalization: params/normalize/Intensity/Thigh

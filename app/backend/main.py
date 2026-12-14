@@ -26,12 +26,6 @@ if PROJECT_ROOT not in sys.path:
 from backend.algorithms import run_sensor_algorithm, batch
 from backend.algorithms.common import AlgorithmConfig, AlgorithmContext, sensor_key
 
-# The public source ships a placeholder algorithms package; the desktop builds
-# include the real one, which does not define these names.
-import backend.algorithms as _algorithms
-ALGORITHMS_AVAILABLE = getattr(_algorithms, "ALGORITHMS_AVAILABLE", True)
-ALGORITHMS_UNAVAILABLE_MESSAGE = getattr(_algorithms, "UNAVAILABLE_MESSAGE", "")
-
 # CUDA_VISIBLE_DEVICES=0 python desktop_app.py
 
 app = FastAPI()
@@ -59,7 +53,7 @@ CHECKPOINT_PATH_2 = None
 WINSEC = 10
 SAMPLE_RATE = 100
 N_JOBS = 2
-SUPPORTED_INPUT_EXTENSIONS = (".cwa", ".gt3x", ".csv", ".csv.gz", ".npy", ".npz", ".bin", ".datx")
+SUPPORTED_INPUT_EXTENSIONS = (".cwa", ".gt3x", ".csv", ".csv.gz", ".npy", ".npz", ".bin")
 REQUIRED_ALGORITHM_PACKAGES = ("actipy",)
 
 DEFAULT_BACKEND_PORT = 8000
@@ -173,11 +167,20 @@ def validate_algorithm_dependencies():
             status_code=500,
             detail=(
                 f"Missing Python package(s): {packages}. "
-                "Start PASSomni with ./run_desktop.sh on macOS/Linux or "
-                "run_desktop.bat on Windows, or install requirements into the "
-                "Python environment running this app."
+                "Install the requirements (pip install -r requirements.txt) "
+                "into the Python environment running this app."
             ),
         )
+    if not getattr(sys, "_MEIPASS", None):
+        models_dir = Path(BACKEND_DIR) / "params" / "models"
+        if not (models_dir / "Wrist" / "Capture24_Wrist_inference.ckpt").is_file():
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    f"Model files not found in {models_dir}. "
+                    "Run 'python download_models.py' in the app folder first."
+                ),
+            )
 
 
 def dataframe_records_for_json(dataframe):
@@ -260,8 +263,6 @@ def stop_run(request_id: str):
 
 @app.post("/run-inference")
 async def run_inference(request: ProcessRequest):
-    if not ALGORITHMS_AVAILABLE:
-        raise HTTPException(status_code=503, detail=ALGORITHMS_UNAVAILABLE_MESSAGE)
     validate_input_dir(request.data_dir, request.run_dir)
     validate_algorithm_dependencies()
     try:
