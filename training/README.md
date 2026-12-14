@@ -1,12 +1,12 @@
 # PASSomni: model training and evaluation code
 
-This repository contains the code, model configurations, normalisation parameters and cross-validation results behind the activity-recognition models in **PASSomni**, an end-to-end platform for analysing wearable accelerometer data with interactive health dashboards.
+This folder contains the code, model configurations, normalisation parameters and cross-validation results behind the activity-recognition models in **PASSomni**, an end-to-end platform for analysing wearable accelerometer data with interactive health dashboards.
 
 > Kang J\*, Xu X\*, Torkel M, Willie E, Acquah A, Koemel N, Yang J, Stamatakis E, Ahmadi M\*. *PASSomni: An End-to-End Platform for Wearable Accelerometer Analytics and Interactive Health Dashboards.* (manuscript in preparation)
 >
 > \*Corresponding authors
 
-PASSomni classifies 10-second windows of raw wrist or thigh accelerometer data into everyday behaviours (sleep, sitting, standing, walking, stair climbing, running, cycling) using a self-supervised Transformer adapted from MonoSelfPAB (Logacjov & Bach, 2024). This repository covers how those models were built:
+PASSomni classifies 10-second windows of raw wrist or thigh accelerometer data into everyday behaviours (sleep, sitting, standing, walking, stair climbing, running, cycling) using a self-supervised Transformer adapted from MonoSelfPAB (Logacjov & Bach, 2024). This folder covers how those models were built:
 
 1. **Pretraining (upstream).** A Transformer encoder learns movement patterns without labels by reconstructing masked parts of time-aligned wrist and thigh recordings from a Finnish cohort (N = 295).
 2. **Fine-tuning (downstream).** Three classifiers are fine-tuned from the pretrained encoder:

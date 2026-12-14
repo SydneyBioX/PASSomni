@@ -1,0 +1,13 @@
+# Packages needed to run the public interface (desktop launcher, FastAPI
+# server and Gradio dashboard) from source. The analysis algorithms are only
+# included in the desktop builds; see README.md.
+fastapi==0.140.13
+gradio==6.20.0
+pydantic==2.13.4
+requests==2.34.2
+uvicorn==0.51.0
+numpy==2.4.6
+pandas==3.0.5
+
+# Optional: the GT3X reader in backend/algorithms/gt3x_reader.py
+actipy==3.8.0
