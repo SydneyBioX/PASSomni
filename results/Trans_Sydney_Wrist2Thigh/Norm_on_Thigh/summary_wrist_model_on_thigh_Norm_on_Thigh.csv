@@ -1,0 +1,2 @@
+setting_name,checkpoint_name,checkpoint_path,model_output_dim,n_points,same_label_accuracy,out_csv,out_fig,norm_kind,norm_dir
+Norm_on_Thigh,Sydney_Wrist,params/models/downstream/Sydney/Wrist/Sydney_Wrist.ckpt,8,6119384,0.5847575507600111,results/Trans_Sydney_Wrist2Thigh/Norm_on_Thigh/Sydney_Wrist_wrist_model_on_thigh_Norm_on_Thigh.csv,results/Trans_Sydney_Wrist2Thigh/Norm_on_Thigh/figures/Sydney_Wrist_wrist_model_on_thigh_Norm_on_Thigh.png,external,params/normalization/Sydney/Thigh Labelled

@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Model weights (distributed separately; see params/models/README.md)
+*.ckpt
+*.pt
+*.pth
+
+# Data (not distributed; see data/README.md)
+data/*
+!data/README.md
+
+# Experiment logs
+wandb/
+lightning_logs/
+*.log
+
+# Quarto
+report/.quarto/
+report/*_files/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Secrets
+.env
+*.key

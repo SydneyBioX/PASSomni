@@ -1,0 +1,62 @@
+cff-version: 1.2.0
+message: "If you use this software or the trained models, please cite it as below."
+title: "PASSomni: model training and evaluation code"
+type: software
+license: PolyForm-Noncommercial-1.0.0
+repository-code: "https://github.com/SydneyBioX/PASSomni"
+authors:
+  - family-names: Kang
+    given-names: Jie
+    affiliation: The University of Sydney
+  - family-names: Xu
+    given-names: Xiangnan
+    affiliation: The University of Sydney
+  - family-names: Torkel
+    given-names: Marni
+    affiliation: The University of Sydney
+  - family-names: Willie
+    given-names: Elijah
+    affiliation: The University of Sydney
+  - family-names: Acquah
+    given-names: Aidan
+    affiliation: University College London
+  - family-names: Koemel
+    given-names: Nicholas
+    affiliation: Monash University
+  - family-names: Yang
+    given-names: Jean
+    affiliation: The University of Sydney
+  - family-names: Stamatakis
+    given-names: Emmanuel
+    affiliation: Monash University
+  - family-names: Ahmadi
+    given-names: Matthew
+    affiliation: Monash University
+keywords:
+  - accelerometry
+  - wearable devices
+  - activity recognition
+  - self-supervised learning
+preferred-citation:
+  type: article
+  title: "PASSomni: An End-to-End Platform for Wearable Accelerometer Analytics and Interactive Health Dashboards"
+  status: in-preparation
+  authors:
+    - family-names: Kang
+      given-names: Jie
+    - family-names: Xu
+      given-names: Xiangnan
+    - family-names: Torkel
+      given-names: Marni
+    - family-names: Willie
+      given-names: Elijah
+    - family-names: Acquah
+      given-names: Aidan
+    - family-names: Koemel
+      given-names: Nicholas
+    - family-names: Yang
+      given-names: Jean
+    - family-names: Stamatakis
+      given-names: Emmanuel
+    - family-names: Ahmadi
+      given-names: Matthew

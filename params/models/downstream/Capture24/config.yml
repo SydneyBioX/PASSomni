@@ -1,0 +1,112 @@
+# Predict command
+## COMMAND: [ python, predict.py ]
+# Train command
+TRAIN_COMMAND: [ python, train.py ]
+LOO_CV_COMMAND: [python, loo_cross_validation.py]
+
+CLASSES:
+# Dataframe labels are matched against the class names below.
+- { label: 1,  name: 'sit-stand',}
+- { label: 2,  name: 'sleep',}
+- { label: 3,  name: 'vehicle',}
+- { label: 4,  name: 'walking',}
+- { label: 5,  name: 'bicycling',}
+- { label: 6,  name: 'mixed',}
+
+
+
+# --- Information about data
+# Path to training dataset 
+TRAIN_DATA: null
+CONFIG_PATH: ../params/models/downstream/Capture24
+
+# Amount of training data used for validation (between 0 and 1)
+VALID_SPLIT: 0.2
+# Randomly selected test subjects (Not used during LOSO!)
+TEST_SUBJECTS: []
+SEED: 1234
+
+NUM_WORKERS: 10  # Num of workers for data loading
+NUM_GPUS: [1]  # Which GPUs to use
+WANDB: False
+WANDB_KEY: null
+
+
+DATASET: Capture24
+DATASET_ARGS:
+  x_columns: [x, y ,z]
+  y_column: activity
+  compute_stft: False
+  padding_val: 0.0
+  # 50==1sec ==> 3000==60sec==1min
+  sequence_length: 15000  # Window size (in samples) fed into the model
+  frame_shift: 7500  # How much to shift a window (in samples) null=same as sequence_length
+  test_frame_shift: 15000
+  normalize: True  # Whether to normalize the training data
+  subject_wise_normalization: False
+  force_norm_comp: True
+
+  norm_params_path: ../params/normalization/Capture24
+  n_fft: 50  # Size of Fourier transform (in samples)
+  phase: False
+  hop_length: null  # For STFT computation. If None, n_fft//2
+  file_type: rds
+  cached_path: null  # If not null, path to store cached datasets (after preprocessing)
+  classes_frame_shift:
+    - { label: 'sit-stand', shift: 0.2 }
+    - { label: 'sleep', shift: 0.5 }
+    - { label: 'vehicle', shift: 0.2 }
+    - { label: 'walking', shift: 0.2 }
+    - { label: 'bicycling', shift: 0.1}
+    - { label: 'mixed', shift: 0.5 }
+
+
+# -- Model 
+# Which classifier to use 
+ALGORITHM: DownstreamMLP
+# Arguments for classifier
+# (all given as lists in case to perform a GridSearch)
+ALGORITHM_ARGS:
+  epochs: 40
+  batch_size: 32
+  loss: FocalLoss
+  focal_gamma: 2.0
+  loss_class_weights:
+    - { label: 'sit-stand', weight: 0.75 }
+    - { label: 'sleep', weight: 0.75 }
+    - { label: 'vehicle', weight: 1.0 }
+    - { label: 'walking', weight: 1.0 }
+    - { label: 'bicycling', weight: 5.0 }
+    - { label: 'mixed', weight: 0.5}
+
+
+  optimizer: AdamW
+  weight_decay: 1e-4
+  output_activation: softmax
+  metrics: [F1Score,Accuracy,Precision,Recall]  # Which metrics to log
+  lr: 0.001
+  head_lr: 0.001
+  upstream_lr: 0.00003
+  lr_scheduler: ReduceLROnPlateau
+  lr_scheduler_factor: 0.7
+  lr_scheduler_patience: 5
+  lr_scheduler_min_lr: 1e-6
+  # ExponentialTFDecay
+  # Architecture params
+  upstream_algorithm: TransformerEncoderNetwork
+  upstream_model_path: ../params/models/upstream/upstream.ckpt
+  downstream_model_path: null  # If not null, path to pretrained downstream model to load (for finetuning)
+  rmv_upstream_layers: 4  # remove the last 4 layers: 3metrics+1pred heads
+  weighted_sum_layer: null  # None=no weighted sum
+  fine_tune_step: 0.5  # when start fine tune in %
+  dropout: 0.1  # Dropout probability
+  n_prediction_head_layers: 2  # Num layers of MLP at end of model
+  dim_prediction_head: 256  # Dim of hidden layers of MLP at end of model
+  channel_fusion_type: c
+  fused_lasso_lambda: 0.0075
+
+STORE_CMATS: True  # Store test cmats on disk
+SKIP_FINISHED_ARGS: False
+
+# Metric which defines the best model
+EVAL_METRIC: [accuracy, average_f1score, average_recall, average_precision]

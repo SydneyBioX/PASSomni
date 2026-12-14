@@ -1,0 +1,114 @@
+# Predict command
+## COMMAND: [ python, predict.py ]
+# Train command
+TRAIN_COMMAND: [ python, train.py ]
+LOO_CV_COMMAND: [python, loo_cross_validation.py]
+
+CLASSES:
+# Dataframe labels are matched against the class names below.
+- { label: 1,  name: 'sitting',}
+- { label: 2,  name: 'reclining', replace: "sitting"}
+- { label: 3,  name: 'standing',}
+- { label: 4,  name: 'walking',}
+- { label: 5,  name: 'stair walking',}
+- { label: 6,  name: 'running',}
+- { label: 7,  name: 'cycling',}
+- { label: 8,  name: 'other',}
+
+
+# --- Information about data
+# Path to training dataset 
+TRAIN_DATA: ['../data/Sydney/Wrist Left labelled']
+
+# Amount of training data used for validation (between 0 and 1)
+VALID_SPLIT: 0.2
+# Randomly selected test subjects (Not used during LOSO!)
+TEST_SUBJECTS: null
+SEED: 42
+
+NUM_WORKERS: 10  # Num of workers for data loading
+NUM_GPUS: [0]  # How many GPUs to use
+WANDB: False
+WANDB_KEY: null  # set via your own W&B login; never commit keys
+
+
+DATASET: Sydney
+DATASET_ARGS:
+  x_columns: [x, y ,z]
+  y_column: activity
+  padding_val: 0.0
+  # 50==1sec ==> 3000==60sec==1min
+  sequence_length: 15000  # Window size (in samples) fed into the model
+  frame_shift: 7500  # How much to shift a window (in samples) null=same as sequence_length
+  test_frame_shift: 15000
+  normalize: True  # Whether to normalize the training data
+  force_norm_comp: True
+  subject_wise_normalization: False
+  norm_params_path: ../params/normalization/Sydney
+  n_fft: 50  # Size of Fourier transform (in samples)
+  phase: False
+  hop_length: null  # For STFT computation. If None, n_fft//2
+  file_type: rds
+  cached_path: null  # If not null, path to store cached datasets (after preprocessing)
+  classes_frame_shift:
+    - { label: 'sitting', shift: 0.9 }
+    - { label: 'reclining', shift: 0.9 }
+    - { label: 'standing', shift: 0.3 }
+    - { label: 'walking', shift: 0.3 }
+    - { label: 'stair walking', shift: 0.3}
+    - { label: 'running', shift: 0.1 }
+    - { label: 'cycling', shift: 0.1 }
+    - { label: 'other', shift: 0.9 }
+
+
+
+# -- Model 
+# Which classifier to use 
+ALGORITHM: DownstreamMLP
+# Arguments for classifier
+# (all given as lists in case to perform a GridSearch)
+ALGORITHM_ARGS:
+  epochs: 30
+  batch_size: 32
+  loss: FocalLoss
+  focal_gamma: 2.0
+  loss_class_weights:
+    - { label: 'sitting', weight: 1.0 }
+    - { label: 'reclining', weight: 1.0 }
+    - { label: 'standing', weight: 2.0}
+    - { label: 'walking', weight: 2.0 }
+    - { label: 'stair walking', weight: 2.0 }
+    - { label: 'running', weight: 5.0 }
+    - { label: 'cycling', weight: 5.0 }
+    - { label: 'other', weight: 0.9 }
+
+  optimizer: AdamW
+  weight_decay: 1e-4
+  output_activation: softmax
+  metrics: [F1Score,Accuracy,Precision,Recall]  # Which metrics to log
+  lr: 0.001
+  head_lr: 0.001
+  upstream_lr: 0.00003
+  lr_scheduler: ReduceLROnPlateau
+  lr_scheduler_factor: 0.7
+  lr_scheduler_patience: 5
+  lr_scheduler_min_lr: 1e-6
+  # Architecture params
+  upstream_algorithm: TransformerEncoderNetwork
+  upstream_model_path: ../params/models/upstream/upstream.ckpt
+  downstream_model_path: null  # If not null, path to pretrained downstream model to load (for finetuning)
+  rmv_upstream_layers: 4  # remove the last 4 layers: 3metrics+1pred heads
+  weighted_sum_layer: null  # None=no weighted sum
+  fine_tune_step: 0.5  # when start fine tune in %
+  dropout: 0.1  # Dropout probability
+  n_prediction_head_layers: 2  # Num layers of MLP at end of model
+  dim_prediction_head: 256  # Dim of hidden layers of MLP at end of model
+  channel_fusion_type: c
+  fused_lasso_lambda: 0.0075
+
+
+STORE_CMATS: True  # Store test cmats on disk
+SKIP_FINISHED_ARGS: False
+
+# Metric which defines the best model
+EVAL_METRIC: [accuracy, average_f1score, average_recall, average_precision]

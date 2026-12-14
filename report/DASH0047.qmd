@@ -1,0 +1,589 @@
+---
+title: "CPC DASH - 0047 Self-Supervised Learning for Wearable Data"
+author: "Xiangnan Xu"
+date: today
+page-layout: article
+sidebar: false
+number-sections: true
+number-depth: 3
+editor:
+  markdown:
+    wrap: 72
+---
+
+## Executive summary
+
+We used a self-supervised learning approach to build classification models for wearable sensor data.
+
+- We converted the unlabelled Finland data, Sydney data, and Capture24 data into a common format.
+  - Finland: ./code/Finland_process.py
+  - Sydney: ./code/src/Dataset.py, class SydneyDataset
+  - Capture24: ./code/src/Dataset.py, class Capture24Dataset
+
+- We trained an upstream model using the unlabelled Finland data. This model harmonised inputs from both wrist and thigh sensors. Code: ./code/Upstream_Train.py
+
+- We trained a downstream wrist classifier using the Capture24 data. The classifier predicted 6 activities: sit-stand, sleep, vehicle, walking, bicycling, and mixed. The model achieved mean 89% 5-fold CV accuracy for bicycling @fig-cm-capture24. Code: ./code/Capture24_train.py
+
+- We trained separate downstream classifiers for wrist and thigh sensors using the Sydney data. The classifiers predicted 7 activities: sitting, standing, walking, stair walking, running, cycling, and other. The models achieved over 80% 5-fold CV accuracy for the main classes: sitting, standing, walking, and cycling, cycling > 90% @fig-cm-sydney-wrist, @fig-cm-sydney-thigh. Code: ./code/Sydney_train.py
+
+
+- We evaluated whether the wrist model trained on Sydney data could be transferred to Capture24 data. The model achieved about 90% 5-fold CV accuracy for cycling. Code: ./code/Train_Capture24_Eval_Sydney_Wrist.py @fig-cm-capture24-sydney-wrist
+
+## Findings
+
+```{python}
+#| output: asis
+import torch
+import pytorch_lightning as pl
+import einops
+import copy
+import glob
+import os
+
+import numpy as np
+import pandas as pd
+import pyreadr
+import sys
+sys.path.append("../code/")
+
+import src.config
+from src.utils import load_all_and_make_windows, make_windows
+from src.utils import precompute_stft
+from src.Dataset import Capture24Dataset
+import src.Dataset
+import src.models
+
+
+def read_result(path):
+    """Read a result CSV; the public repository ships large ones gzipped (.csv.gz)."""
+    if not os.path.exists(path) and os.path.exists(path + ".gz"):
+        path = path + ".gz"
+    return pd.read_csv(path)
+```
+
+### Does the downstream classifier trained on Capture24 Wrist Data able to classify the sit-stand, sleep, and bicycling?
+
+- **Approach**  
+
+  We trained a classifier on the Capture24 wrist data. Code: `./code/Capture24_train.py`
+
+- **Observation**  
+
+  We got 89% 5-fold CV accuracy for the bicycling class and 96% 5-fold CV accuracy for sleep @fig-cm-capture24.
+
+
+```{python}
+#| output: asis
+config = src.config.Config("../params/models/downstream/Capture24/config.yml")
+ds_args=config.DATASET_ARGS
+args=config.ALGORITHM_ARGS
+```
+
+```{python}
+#| output: asis
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.metrics import confusion_matrix
+
+import os
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.metrics import confusion_matrix
+
+
+def plot_cv_confusion_matrix(result_dir, n_folds=5, col = "Blues"):
+    """
+    Plot 5-fold row-normalized confusion matrix.
+
+    If one class is absent in the test set of a fold,
+    the corresponding row in that fold is treated as NaN.
+    Mean and std are calculated by ignoring NaN values.
+
+    Parameters
+    ----------
+    result_dir : str
+        Directory containing result_balanced_fold_0.csv, ..., result_balanced_fold_4.csv
+
+    n_folds : int
+        Number of CV folds.
+    """
+
+    # ============================================================
+    # Load CV results
+    # ============================================================
+
+    dfs = []
+
+    for fold in range(n_folds):
+        fold_path = os.path.join(result_dir, f"result_balanced_fold_{fold}.csv")
+
+        fold_df = read_result(fold_path)
+        fold_df["fold"] = fold
+        dfs.append(fold_df)
+
+    df = pd.concat(dfs, axis=0, ignore_index=True)
+
+    y_true_all = df["y_true"]
+    y_pred_all = df["y_pred"]
+
+    # ============================================================
+    # Label names
+    # ============================================================
+
+    label_index = config.label_index
+    index_label = {v: k for k, v in label_index.items()}
+
+    label_ids = sorted(index_label.keys())
+    label_names = [index_label[i] for i in label_ids]
+
+    # ============================================================
+    # Helper
+    # ============================================================
+
+    def row_normalized_cm(y_true, y_pred, label_ids, missing_row_as_nan=False):
+        """
+        Return count confusion matrix and row-normalized confusion matrix.
+
+        If missing_row_as_nan=True, rows with no true samples are set to NaN.
+        """
+
+        cm = confusion_matrix(y_true, y_pred, labels=label_ids)
+        row_sums = cm.sum(axis=1, keepdims=True)
+
+        cm_percent = np.divide(
+            cm.astype(float),
+            row_sums,
+            out=np.full_like(cm, np.nan if missing_row_as_nan else 0.0, dtype=float),
+            where=row_sums != 0
+        )
+
+        if missing_row_as_nan:
+            missing_rows = row_sums.squeeze() == 0
+            cm_percent[missing_rows, :] = np.nan
+
+        return cm, cm_percent
+
+    # ============================================================
+    # 1) pooled sample count for annotation
+    # ============================================================
+
+    cm_count, _ = row_normalized_cm(
+        y_true_all,
+        y_pred_all,
+        label_ids,
+        missing_row_as_nan=False
+    )
+
+    # ============================================================
+    # 2) fold-wise row-normalized confusion matrices
+    # ============================================================
+
+    fold_cm_percents = []
+
+    for fold_df in dfs:
+        y_true_fold = fold_df["y_true"]
+        y_pred_fold = fold_df["y_pred"]
+
+        _, cm_percent_fold = row_normalized_cm(
+            y_true_fold,
+            y_pred_fold,
+            label_ids,
+            missing_row_as_nan=True
+        )
+
+        fold_cm_percents.append(cm_percent_fold)
+
+    fold_cm_percents = np.stack(fold_cm_percents, axis=0)
+
+    # Ignore missing rows/classes when calculating mean and std
+    cm_mean = np.nanmean(fold_cm_percents, axis=0)
+
+    # ddof=1 may produce NaN if only one fold has this class.
+    # So calculate std manually and set std=0 when only one valid fold exists.
+    valid_counts = np.sum(~np.isnan(fold_cm_percents), axis=0)
+
+    cm_std = np.full_like(cm_mean, np.nan, dtype=float)
+
+    for i in range(cm_mean.shape[0]):
+        for j in range(cm_mean.shape[1]):
+            values = fold_cm_percents[:, i, j]
+            values = values[~np.isnan(values)]
+
+            if len(values) == 0:
+                cm_std[i, j] = np.nan
+            elif len(values) == 1:
+                cm_std[i, j] = 0.0
+            else:
+                cm_std[i, j] = np.std(values, ddof=1)
+
+    # ============================================================
+    # Annotation: mean ± std + pooled count
+    # ============================================================
+
+    annot = np.empty_like(cm_mean, dtype=object)
+
+    for i in range(cm_mean.shape[0]):
+        for j in range(cm_mean.shape[1]):
+
+            if np.isnan(cm_mean[i, j]):
+                annot[i, j] = ""
+            else:
+                mean_percent = cm_mean[i, j] * 100
+                std_percent = cm_std[i, j] * 100
+                count = cm_count[i, j]
+
+                annot[i, j] = (
+                    f"{mean_percent:.0f}%±{std_percent:.0f}%\n"
+                    f"({count / 1000:.1f}k)"
+                )
+
+    # ============================================================
+    # Plot
+    # ============================================================
+
+    plt.figure(figsize=(8, 6))
+
+    sns.heatmap(
+        cm_mean,
+        annot=annot,
+        fmt="",
+        cmap=col,
+        xticklabels=label_names,
+        yticklabels=label_names,
+        cbar=True,
+        vmin=0,
+        vmax=1
+    )
+
+    plt.xlabel("Predicted")
+    plt.ylabel("Observed")
+    plt.title("Confusion Matrix (CV mean ± std)")
+
+    plt.tight_layout()
+    plt.show()
+```
+
+```{python}
+#| label: fig-cm-capture24
+#| fig-cap: "Confusion matrix for the Capture24 classifier"
+plot_cv_confusion_matrix("../results/CV_Capture24")
+```
+
+### Do the downstream classifiers trained on Sydney wrist and thigh Data able to classify the sitting, standing, walking, cycling?
+
+- **Approach**  
+
+  We trained a classifier on the Sydney wrist  and thigh data. Code: `./code/Sydney_train.py`
+
+- **Observation**  
+
+  - We got >80% 5-fold CV accuracy for the sitting, standing, walking and cycling classes on Sydney wrist data @fig-cm-sydney-wrist.
+
+  - We got >85% 5-fold CV accuracy for the standing and walking, ~95% 5-fold CV accuracy for the sitting and cycling on Sydney thigh data @fig-cm-sydney-thigh.
+
+
+```{python}
+#| output: asis
+config = src.config.Config("../params/models/downstream/Sydney/Wrist/config.yml")
+ds_args=config.DATASET_ARGS
+args=config.ALGORITHM_ARGS
+```
+
+```{python}
+#| label: fig-cm-sydney-wrist
+#| fig-cap: "Confusion matrix for the Sydney wrist classifier"
+
+plot_cv_confusion_matrix("../results/CV_Sydney/Wrist/")
+```
+
+```{python}
+#| output: asis
+config = src.config.Config("../params/models/downstream/Sydney/Thigh/config.yml")
+ds_args=config.DATASET_ARGS
+args=config.ALGORITHM_ARGS
+```
+
+```{python}
+#| label: fig-cm-sydney-thigh
+#| fig-cap: "Confusion matrix for the Sydney thigh classifier"
+
+plot_cv_confusion_matrix("../results/CV_Sydney/Thigh", col = "Greens")
+```
+
+### Does the classifier trained on Capture24 dataset able to classify the bicycling class in Sydney wrist data and vice versa?
+
+- **Approach**  
+
+   We evaluated the classifier trained on Capture24 data using Sydney wrist data.
+Code: `./code/Train_Capture24_Eval_Sydney_Wrist.py`
+
+- **Observation**  
+
+  - The Capture24-trained classifier achieved 90% accuracy for the bicycling class on Sydney wrist data @fig-cm-capture24-sydney-wrist.
+
+  -  The Sydney wrist-trained classifier achieved 82% accuracy for the cycling class on Capture24 data @fig-cm-sydney-wrist-capture24.
+
+  - On Capture24 data, 96% of the sleep samples were classified as sitting.
+
+- **Comments**  
+
+  We tested three normalization strategies:   
+  - 1. Sydney normalization: using the mean and standard deviation from Sydney data.
+
+  - 2. Capture24 normalization: using the mean and standard deviation from Capture24 data.
+
+  - 3. Subject-wise normalization: using the mean and standard deviation of each subject.
+
+In principle, subject-wise normalization should be the most suitable. However, in our results, Sydney normalization performed best.
+
+Full results are saved in:
+`../results/Trans_Capture2Sydney/Wrist`
+
+
+```{python}
+#| output: asis
+def plot_cross_dataset_heatmap(
+    df,
+    label1,
+    label2,
+    dataset1,
+    dataset2,
+    col="Oranges"
+):
+    """
+    Plot cross-dataset confusion matrix.
+
+    Parameters
+    ----------
+    df : pandas.DataFrame
+        Result dataframe.
+
+    label1 : list
+        Ordered labels for observed dataset.
+
+    label2 : list
+        Ordered labels for predicted dataset.
+
+    dataset1 : str
+        Observed dataset name. Should be "Sydney" or "Capture24".
+
+    dataset2 : str
+        Predicted dataset name. Should be "Sydney" or "Capture24".
+
+    col : str
+        Colormap for heatmap.
+    """
+
+    # ============================================================
+    # Select columns according to dataset direction
+    # ============================================================
+
+    dataset1_lower = dataset1.lower()
+    dataset2_lower = dataset2.lower()
+
+    if dataset1_lower == "sydney" and dataset2_lower == "capture24":
+        y_true_col = "y_true_sydney_label"
+        y_pred_col = "y_pred_capture24_label"
+
+    elif dataset1_lower == "capture24" and dataset2_lower == "sydney":
+        y_true_col = "y_true_capture24_label"
+        y_pred_col = "y_pred_sydney_label"
+
+    else:
+        raise ValueError(
+            "Unsupported dataset combination. "
+            "Use dataset1/dataset2 as either "
+            "'Sydney'/'Capture24' or 'Capture24'/'Sydney'."
+        )
+
+    # Check whether required columns exist
+    required_cols = [y_true_col, y_pred_col]
+    missing_cols = [col_name for col_name in required_cols if col_name not in df.columns]
+
+    if len(missing_cols) > 0:
+        raise ValueError(f"Missing columns in df: {missing_cols}")
+
+    # ============================================================
+    # Confusion matrix
+    # ============================================================
+
+    cm = pd.crosstab(
+        df[y_true_col],
+        df[y_pred_col],
+    )
+
+    cm = cm.reindex(
+        index=label1,
+        columns=label2,
+        fill_value=0
+    )
+
+    # ============================================================
+    # Row-normalized percentage
+    # ============================================================
+
+    row_sum = cm.sum(axis=1).replace(0, np.nan)
+    cm_pct = cm.div(row_sum, axis=0) * 100
+
+    # ============================================================
+    # Annotation: percentage + count
+    # ============================================================
+
+    annot = cm.copy().astype(str)
+
+    for r in cm.index:
+        for c in cm.columns:
+            count = cm.loc[r, c]
+            pct = cm_pct.loc[r, c]
+
+            if np.isnan(pct):
+                annot.loc[r, c] = ""
+            else:
+                count_str = f"{count / 1000:.1f}k" if count >= 1000 else str(int(count))
+                annot.loc[r, c] = f"{pct:.0f}%\n{count_str}"
+
+    # ============================================================
+    # Plot
+    # ============================================================
+
+    plt.figure()
+
+    sns.heatmap(
+        cm_pct,
+        annot=annot,
+        fmt="",
+        cmap=col,
+        vmin=0,
+        vmax=100,
+        cbar=False,
+        linewidths=0.5,
+        linecolor="white"
+    )
+
+    plt.title(
+        f"Cross-dataset Confusion Matrix\n"
+        f"Observed: {dataset1} | Predicted: {dataset2}"
+    )
+    plt.xlabel(f"Predicted label from {dataset2}-trained model")
+    plt.ylabel(f"Observed label from {dataset1}")
+    plt.xticks(rotation=30, ha="right")
+    plt.yticks(rotation=0)
+    plt.tight_layout()
+    plt.show()
+
+def inverse_label_map(config):
+    return {int(v): str(k) for k, v in config.label_index.items()}
+```
+
+```{python}
+#| output: asis
+SYDNEY_WRIST_CONFIG_PATH = (
+    "../params/models/downstream/Sydney/Wrist/config.yml"
+)
+
+SYDNEY_THIGH_CONFIG_PATH = (
+    "../params/models/downstream/Sydney/Thigh/config.yml"
+)
+
+CAPTURE24_CONFIG_PATH = (
+    "../params/models/downstream/Capture24/config.yml"
+)
+
+sydney_wrist_config = src.config.Config(SYDNEY_WRIST_CONFIG_PATH)
+sydney_thigh_config = src.config.Config(SYDNEY_THIGH_CONFIG_PATH)
+capture_config = src.config.Config(CAPTURE24_CONFIG_PATH)
+
+sydney_ds_args = dict(sydney_wrist_config.DATASET_ARGS)
+sydney_thigh_ds_args = dict(sydney_thigh_config.DATASET_ARGS)
+capture_model_args = dict(capture_config.ALGORITHM_ARGS)
+```
+
+
+```{python}
+#| output: asis
+
+result_df = read_result("../results/Trans_Capture2Sydney/Wrist/Norm_on_Sydney/Capture24_Wrist_on_sydney_Wrist Left Labelled_Norm_on_Sydney.csv")
+sydney_inv_label = inverse_label_map(sydney_wrist_config)
+capture_inv_label = inverse_label_map(capture_config)
+sydney_labels = [
+    sydney_inv_label[i]
+    for i in sorted(sydney_inv_label.keys())
+]
+
+capture24_labels = [
+    capture_inv_label[i]
+    for i in sorted(capture_inv_label.keys())
+]
+
+```
+
+```{python}
+#| label: fig-cm-capture24-sydney-wrist
+#| fig-cap: "Confusion matrix for the Capture24-trained classifier evaluated on Sydney wrist data"
+plot_cross_dataset_heatmap(
+    df=result_df,
+    label1=sydney_labels,
+    label2=capture24_labels,
+    dataset1="Sydney",
+    dataset2="Capture24",
+    col = "Oranges"
+)
+
+```
+
+
+```{python}
+result_df = read_result("../results/Trans_Sydney_Wrist2Capture24/Norm_on_Capture24/Sydney_Wrist_sydney_wrist_model_on_capture24_Norm_on_Capture24.csv")
+```
+
+```{python}
+#| label: fig-cm-sydney-wrist-capture24
+#| fig-cap: "Confusion matrix for the Sydney wrist-trained classifier evaluated on Capture24 data"
+plot_cross_dataset_heatmap(
+    df=result_df,
+    label1=capture24_labels,
+    label2=sydney_labels,
+    dataset1="Capture24",
+    dataset2="Sydney",
+    col = "Oranges"
+)
+```
+
+### Does the classifier trained on Capture24 dataset able to classify the bicycling class in Sydney thigh data
+
+
+- **Approach**  
+
+   We evaluated the classifier trained on Capture24 data using Sydney thigh data.
+Code: `./code/Train_Capture24_Eval_Sydney_Thigh.py`
+
+- **Observation**  
+
+  - However, except for the walking class, the classifier performed poorly on Sydney thigh data @fig-cm-capture24-sydney-thigh.
+
+- **Comments**  
+
+  Full evaluation results are saved in:
+`../results`
+
+```{python}
+result_df = read_result("../results/Trans_Capture2Sydney/Thigh/Norm_on_Capture/Capture24_Wrist_on_sydney_Thigh Labelled_Norm_on_Capture.csv")
+```
+
+
+```{python}
+#| label: fig-cm-capture24-sydney-thigh
+#| fig-cap: "Confusion matrix for the Capture24-trained classifier evaluated on Sydney thigh data"
+plot_cross_dataset_heatmap(
+    df=result_df,
+    label1=sydney_labels,
+    label2=capture24_labels,
+    dataset1="Sydney",
+    dataset2="Capture24",
+    col = "Purples"
+)
+```
